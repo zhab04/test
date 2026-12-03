@@ -39,7 +39,7 @@ st.markdown("""
         box-shadow: 0 0 18px rgba(16, 185, 129, 0.55);
     }
 
-    /* Banner de aviso de privacidad / cookies / cumplimiento */
+    /* Banner de aviso de privacidad */
     .compliance-banner {
         background-color: #0E1716;
         border: 1px solid rgba(16, 185, 129, 0.35);
@@ -48,9 +48,6 @@ st.markdown("""
         font-size: 0.84rem;
         color: #D1FAE5;
         margin-bottom: 1.2rem;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
     }
 
     /* Islas interactivas (Tarjetas principales) */
@@ -69,7 +66,50 @@ st.markdown("""
         box-shadow: 0 12px 30px -5px rgba(16, 185, 129, 0.14);
     }
 
-    /* Sub-islas para leyes, fuentes y fichas técnicas */
+    /* Isla destacada para Clasificación Socioeconómica */
+    .nse-island {
+        background: linear-gradient(145deg, #12151E 0%, #0D1917 100%);
+        border: 1px solid rgba(16, 185, 129, 0.45);
+        border-radius: 18px;
+        padding: 1.5rem;
+        box-shadow: 0 12px 32px -5px rgba(16, 185, 129, 0.16);
+        margin-bottom: 1.25rem;
+    }
+    .nse-badge {
+        display: inline-block;
+        background-color: #10B981;
+        color: #052E16;
+        font-weight: 900;
+        font-size: 1.45rem;
+        padding: 0.35rem 1rem;
+        border-radius: 12px;
+        letter-spacing: 0.03em;
+        box-shadow: 0 0 16px rgba(16, 185, 129, 0.45);
+    }
+    .nse-scale-bar {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 6px;
+        margin-top: 1rem;
+    }
+    .nse-step {
+        background-color: #181C28;
+        border: 1px solid #2D3748;
+        border-radius: 8px;
+        padding: 0.45rem 0.2rem;
+        text-align: center;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #6B7280;
+    }
+    .nse-step-active {
+        background-color: rgba(16, 185, 129, 0.2);
+        border: 1.5px solid #10B981;
+        color: #34D399;
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+    }
+
+    /* Sub-islas legales y fichas técnicas */
     .legal-card {
         background-color: #151924;
         border: 1px solid #262E3F;
@@ -100,7 +140,7 @@ st.markdown("""
         margin-bottom: 0.35rem;
     }
     .kpi-value {
-        font-size: 2.25rem;
+        font-size: 2.2rem;
         font-weight: 800;
         color: #FFFFFF;
         letter-spacing: -0.02em;
@@ -155,7 +195,7 @@ st.markdown("""
         border: 1px solid #2D3748;
         border-bottom: 4px solid #0B0D13;
         border-radius: 12px;
-        padding: 0.65rem 1rem;
+        padding: 0.65rem 0.9rem;
         font-weight: 700;
         transition: all 0.12s ease;
     }
@@ -178,18 +218,19 @@ st.markdown("""
 
     /* Pestañas (Tabs) en modo oscuro */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
+        gap: 6px;
         background-color: #12151E;
         padding: 8px;
         border-radius: 14px;
         border: 1px solid #1F2937;
+        flex-wrap: wrap;
     }
     .stTabs [data-baseweb="tab"] {
         background-color: transparent;
         border-radius: 10px;
         color: #9CA3AF;
         font-weight: 600;
-        padding: 8px 16px;
+        padding: 8px 14px;
     }
     .stTabs [aria-selected="true"] {
         background-color: #064E3B !important;
@@ -232,7 +273,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==============================================================================
-# 3. DATOS ESTRUCTURADOS Y ESTADO DE SESIÓN
+# 3. DATOS ESTRUCTURADOS, CLASIFICADOR NSE Y CATÁLOGO DE ALIMENTOS
 # ==============================================================================
 ESTRATOS = {
     "Estrato 1 (Bajo)": {"ingreso": 13086, "deciles": "Deciles I – III", "desc": "Alta vulnerabilidad por ingresos; gasto alimentario > 48% del ingreso corriente."},
@@ -243,6 +284,122 @@ ESTRATOS = {
 
 CANASTA_ALIMENTARIA_BASE = 2594.39   # MXN/persona/mes (LPEI Urbana)
 CANASTA_TOTAL_BASE = 4985.47         # MXN/persona/mes (LPI Urbana)
+
+def clasificar_nivel_economico(ingreso_mensual: float, integrantes: int):
+    """
+    Clasifica el nivel socioeconómico del hogar basado en el ingreso corriente per cápita
+    y equivalencia de deciles ENIGH / niveles AMAI en México (valores 2026).
+    """
+    ingreso_per_capita = ingreso_mensual / max(1, integrantes)
+    
+    if ingreso_per_capita < 2600:
+        return {
+            "codigo": "E",
+            "nombre": "Nivel E · Pobreza Extrema / Carencia Severa",
+            "decil": "Decil I",
+            "gasto_alim_pct": 54.0,
+            "color": "#EF4444",
+            "descripcion": "El ingreso per cápita es inferior al costo de la Canasta Alimentaria individual. El hogar destina más de la mitad de sus recursos exclusivamente a comida."
+        }
+    elif ingreso_per_capita < 4500:
+        return {
+            "codigo": "D",
+            "nombre": "Nivel D · Clase Baja / Vulnerabilidad por Ingresos",
+            "decil": "Deciles II – III",
+            "gasto_alim_pct": 46.5,
+            "color": "#F59E0B",
+            "descripcion": "Cubre parcialmente necesidades alimentarias básicas, pero presenta déficit para cubrir la canasta total de bienes, transporte y servicios."
+        }
+    elif ingreso_per_capita < 7200:
+        return {
+            "codigo": "D+",
+            "nombre": "Nivel D+ · Clase Media-Baja Emergente",
+            "decil": "Deciles IV – V",
+            "gasto_alim_pct": 39.2,
+            "color": "#FBBF24",
+            "descripcion": "Supera la línea de pobreza por ingresos; mantiene consumo estable de proteína básica y granos, con margen limitado ante inflación."
+        }
+    elif ingreso_per_capita < 11500:
+        return {
+            "codigo": "C-",
+            "nombre": "Nivel C- · Clase Media Consolidada Baja",
+            "decil": "Deciles VI – VII",
+            "gasto_alim_pct": 31.8,
+            "color": "#34D399",
+            "descripcion": "Suficiencia alimentaria plena y acceso regular a servicios, educación y salud preventiva sin comprometer la dieta."
+        }
+    elif ingreso_per_capita < 18500:
+        return {
+            "codigo": "C",
+            "nombre": "Nivel C · Clase Media Típica Urbana",
+            "decil": "Decil VIII",
+            "gasto_alim_pct": 25.4,
+            "color": "#10B981",
+            "descripcion": "Capacidad de diversificación nutricional (cárnicos magros, lácteos, frutas frescas) y resiliencia ante variaciones estacionales de precios."
+        }
+    elif ingreso_per_capita < 30000:
+        return {
+            "codigo": "C+",
+            "nombre": "Nivel C+ · Clase Media-Alta",
+            "decil": "Decil IX",
+            "gasto_alim_pct": 18.5,
+            "color": "#059669",
+            "descripcion": "Alta holgura presupuestaria; la canasta básica representa menos de una quinta parte del ingreso familiar mensual."
+        }
+    else:
+        return {
+            "codigo": "A/B",
+            "nombre": "Nivel A/B · Estrato Socioeconómico Alto",
+            "decil": "Decil X",
+            "gasto_alim_pct": 11.2,
+            "color": "#38BDF8",
+            "descripcion": "Máximo poder adquisitivo en la distribución nacional; inmunidad financiera frente a choques en precios agropecuarios."
+        }
+
+# Catálogo de alimentos más consumidos en México (ENIGH / SNIIM / PROFECO)
+ALIMENTOS_CONSUMO = {
+    "Tortilla de Maíz (kg)": {
+        "precio_2026": 23.80, "precio_2018": 14.20, "consumo_mensual_persona": 6.2,
+        "categoria": "Cereales y Granos", "aporte": "Energía base y calcio (nixtamalización)",
+        "serie": [14.20, 15.10, 16.05, 18.40, 21.30, 22.60, 23.15, 23.80]
+    },
+    "Huevo Blanco (kg)": {
+        "precio_2026": 44.50, "precio_2018": 26.80, "consumo_mensual_persona": 2.1,
+        "categoria": "Proteína Animal", "aporte": "Proteína de alto valor biológico más accesible",
+        "serie": [26.80, 28.50, 31.20, 34.90, 41.80, 42.10, 43.20, 44.50]
+    },
+    "Pechuga de Pollo (kg)": {
+        "precio_2026": 118.00, "precio_2018": 74.50, "consumo_mensual_persona": 2.4,
+        "categoria": "Proteína Animal", "aporte": "Principal fuente cárnica en hogares mexicanos",
+        "serie": [74.50, 78.00, 84.30, 92.00, 104.50, 109.80, 114.20, 118.00]
+    },
+    "Frijol Negro / Pinto (kg)": {
+        "precio_2026": 36.90, "precio_2018": 22.40, "consumo_mensual_persona": 1.3,
+        "categoria": "Leguminosas", "aporte": "Proteína vegetal, hierro y fibra dietética",
+        "serie": [22.40, 24.10, 27.80, 31.50, 34.20, 35.40, 36.10, 36.90]
+    },
+    "Leche Pasteurizada (L)": {
+        "precio_2026": 27.50, "precio_2018": 17.90, "consumo_mensual_persona": 5.5,
+        "categoria": "Lácteos", "aporte": "Calcio, vitamina D y proteínas lácteas",
+        "serie": [17.90, 18.80, 20.10, 21.90, 24.20, 25.60, 26.70, 27.50]
+    },
+    "Arroz Blanco (kg)": {
+        "precio_2026": 28.40, "precio_2018": 18.10, "consumo_mensual_persona": 1.1,
+        "categoria": "Cereales y Granos", "aporte": "Carbohidratos complejos de bajo costo",
+        "serie": [18.10, 19.20, 21.50, 23.40, 25.80, 26.90, 27.80, 28.40]
+    },
+    "Jitomate Saladette (kg)": {
+        "precio_2026": 32.60, "precio_2018": 19.50, "consumo_mensual_persona": 2.3,
+        "categoria": "Verduras y Hortalizas", "aporte": "Vitamina C, potasio y licopeno (alta estacionalidad)",
+        "serie": [19.50, 22.10, 24.80, 26.90, 30.40, 34.80, 31.20, 32.60]
+    },
+    "Aceite Vegetal Comestible (L)": {
+        "precio_2026": 46.80, "precio_2018": 26.90, "consumo_mensual_persona": 0.9,
+        "categoria": "Grasas y Aceites", "aporte": "Ácidos grasos esenciales y densidad calórica",
+        "serie": [26.90, 28.40, 32.10, 41.50, 48.20, 45.90, 46.10, 46.80]
+    }
+}
+ANIOS_ALIMENTOS = ["2018", "2019", "2020", "2021", "2022", "2023", "2024", "2026"]
 
 # Datasets reproducibles para gráficas y descarga abierta
 DF_HISTORICO = pd.DataFrame({
@@ -265,13 +422,15 @@ if "ingreso_mensual" not in st.session_state:
     st.session_state.ingreso_mensual = ESTRATOS["Estrato 1 (Bajo)"]["ingreso"]
 if "privacidad_aceptada" not in st.session_state:
     st.session_state.privacidad_aceptada = False
+if "alimento_seleccionado" not in st.session_state:
+    st.session_state.alimento_seleccionado = "Tortilla de Maíz (kg)"
 
 def seleccionar_estrato(nombre):
     st.session_state.estrato_actual = nombre
     st.session_state.ingreso_mensual = ESTRATOS[nombre]["ingreso"]
 
 # ==============================================================================
-# 4. BARRA SUPERIOR Y AVISO DE PRIVACIDAD / TELEMETRÍA LOCAL
+# 4. BARRA SUPERIOR Y AVISO DE PRIVACIDAD
 # ==============================================================================
 st.markdown('<div class="top-accent-bar"></div>', unsafe_allow_html=True)
 
@@ -292,7 +451,7 @@ if not st.session_state.privacidad_aceptada:
 h_col1, h_col2 = st.columns([3, 1])
 with h_col1:
     st.markdown("## 📊 NutriMetrics MX · Observatorio de Seguridad Alimentaria")
-    st.caption("Plataforma de Inteligencia Socioeconómica, Líneas de Pobreza por Ingresos y Monitoreo de Canasta Básica · v2.6.0")
+    st.caption("Plataforma de Inteligencia Socioeconómica, Clasificación NSE, Líneas de Pobreza y Monitoreo de Canasta Básica · v2.7.0")
 with h_col2:
     st.markdown(
         f'<div style="text-align:right; padding-top:12px;">'
@@ -305,16 +464,17 @@ with h_col2:
 # ==============================================================================
 # 5. NAVEGACIÓN PRINCIPAL POR PESTAÑAS INTERACTIVAS
 # ==============================================================================
-tab_simulador, tab_datos, tab_metodologia, tab_legal, tab_privacidad = st.tabs([
-    "🎛️ Simulador Interactivo",
+tab_simulador, tab_alimentos, tab_datos, tab_metodologia, tab_legal, tab_privacidad = st.tabs([
+    "🎛️ Simulador y Nivel Económico",
+    "🛒 Alimentos más Consumidos",
     "🗄️ Fuentes y Datos Abiertos",
     "📐 Metodología y Fórmulas",
     "⚖️ Marco Legal y Normativo",
-    "🔒 Privacidad, ARCO y Ética"
+    "🔒 Privacidad y ARCO"
 ])
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 1: SIMULADOR INTERACTIVO (BOTONES PUSH + SLIDERS + GRÁFICAS)
+# PESTAÑA 1: SIMULADOR INTERACTIVO + CLASIFICADOR DE NIVEL ECONÓMICO
 # ------------------------------------------------------------------------------
 with tab_simulador:
     st.markdown('<div class="section-header">1. Selección de Estrato Socioeconómico (Botones Push)</div>', unsafe_allow_html=True)
@@ -330,8 +490,6 @@ with tab_simulador:
             ):
                 seleccionar_estrato(nombre)
                 st.rerun()
-
-    st.caption(f"ℹ️ **Perfil seleccionado:** {ESTRATOS[st.session_state.estrato_actual]['desc']}")
 
     st.markdown('<div class="section-header">2. Ajuste Dinámico de Variables del Hogar</div>', unsafe_allow_html=True)
     s_col1, s_col2, s_col3, s_col4 = st.columns(4)
@@ -361,9 +519,42 @@ with tab_simulador:
     lpi = CANASTA_TOTAL_BASE * factor_ambito * integrantes * factor_inf
     cobertura = (ingreso_usuario / lpi) * 100
     brecha = ingreso_usuario - lpi
+    ingreso_per_capita = ingreso_usuario / integrantes
+
+    # Clasificación del Nivel Económico según datos ingresados
+    nse = clasificar_nivel_economico(ingreso_usuario, integrantes)
+    niveles_orden = ["E", "D", "D+", "C-", "C", "C+", "A/B"]
+    escala_html = "".join([
+        f'<div class="nse-step {"nse-step-active" if n == nse["codigo"] else ""}">NSE {n}</div>'
+        for n in niveles_orden
+    ])
+
+    st.markdown('<div class="section-header">3. Diagnóstico de Nivel Socioeconómico del Hogar (NSE / ENIGH)</div>', unsafe_allow_html=True)
+    st.markdown(f"""
+    <div class="nse-island">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+            <div>
+                <div class="kpi-label">Clasificación Socioeconómica Calculada ({integrantes} integrante(s))</div>
+                <div style="display:flex; align-items:center; gap:14px; margin: 0.35rem 0;">
+                    <span class="nse-badge">NSE {nse['codigo']}</span>
+                    <span style="font-size:1.35rem; font-weight:800; color:#F9FAFB;">{nse['nombre']}</span>
+                </div>
+                <p style="color:#D1D5DB; font-size:0.92rem; margin:0.5rem 0 0 0; max-width:780px;">{nse['descripcion']}</p>
+            </div>
+            <div style="text-align:right; background:#12151E; padding:0.85rem 1.15rem; border-radius:12px; border:1px solid #1F2937;">
+                <div class="kpi-label">Ingreso Per Cápita Mensual</div>
+                <div style="font-size:1.6rem; font-weight:800; color:#10B981;">${ingreso_per_capita:,.2f} <span style="font-size:0.85rem; color:#9CA3AF;">MXN/persona</span></div>
+                <div style="font-size:0.8rem; color:#9CA3AF; margin-top:4px;">Ubicación Nacional: <strong style="color:#F3F4F6;">{nse['decil']}</strong> · Gasto estimado en alimentos: <strong style="color:#FBBF24;">{nse['gasto_alim_pct']}%</strong></div>
+            </div>
+        </div>
+        <div class="nse-scale-bar">
+            {escala_html}
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
     # Tarjetas KPI de alto contraste
-    st.markdown('<div class="section-header">3. Resultados de Suficiencia Alimentaria e Ingreso</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">4. Líneas de Pobreza e Índice de Cobertura</div>', unsafe_allow_html=True)
     k1, k2, k3 = st.columns(3)
 
     with k1:
@@ -401,7 +592,7 @@ with tab_simulador:
         """, unsafe_allow_html=True)
 
     # Gráficas interactivas
-    st.markdown('<div class="section-header">4. Visualización Comparativa e Histórica</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">5. Visualización Comparativa e Histórica</div>', unsafe_allow_html=True)
     g1, g2 = st.columns(2)
 
     with g1:
@@ -449,7 +640,151 @@ with tab_simulador:
         st.plotly_chart(fig_bar, use_container_width=True)
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 2: FUENTES DE BASES DE DATOS Y DESCARGA ABIERTA
+# PESTAÑA 2: ALIMENTOS MÁS CONSUMIDOS Y PODER ADQUISITIVO VS INGRESO
+# ------------------------------------------------------------------------------
+with tab_alimentos:
+    st.markdown('<div class="section-header">1. Selección de Alimento Básico de Mayor Consumo (Botones Push)</div>', unsafe_allow_html=True)
+    st.caption(f"Análisis calibrado al ingreso configurado del hogar: **${ingreso_usuario:,.2f} MXN/mes** ({integrantes} integrante(s) · Nivel **{nse['codigo']}**)")
+
+    lista_alimentos = list(ALIMENTOS_CONSUMO.keys())
+    fila1_btns = st.columns(4)
+    for i in range(4):
+        nombre_al = lista_alimentos[i]
+        with fila1_btns[i]:
+            if st.button(
+                f"{nombre_al.split(' (')[0]}\n${ALIMENTOS_CONSUMO[nombre_al]['precio_2026']:.2f} MXN",
+                key=f"btn_alim_{i}",
+                type="primary" if st.session_state.alimento_seleccionado == nombre_al else "secondary"
+            ):
+                st.session_state.alimento_seleccionado = nombre_al
+                st.rerun()
+
+    fila2_btns = st.columns(4)
+    for i in range(4, 8):
+        nombre_al = lista_alimentos[i]
+        with fila2_btns[i - 4]:
+            if st.button(
+                f"{nombre_al.split(' (')[0]}\n${ALIMENTOS_CONSUMO[nombre_al]['precio_2026']:.2f} MXN",
+                key=f"btn_alim_{i}",
+                type="primary" if st.session_state.alimento_seleccionado == nombre_al else "secondary"
+            ):
+                st.session_state.alimento_seleccionado = nombre_al
+                st.rerun()
+
+    # Cálculos del alimento seleccionado vs ingreso
+    alim_actual = ALIMENTOS_CONSUMO[st.session_state.alimento_seleccionado]
+    precio_act = alim_actual["precio_2026"] * factor_inf
+    precio_2018 = alim_actual["precio_2018"]
+    variacion_acum = ((precio_act - precio_2018) / precio_2018) * 100
+    
+    consumo_hogar_mes = alim_actual["consumo_mensual_persona"] * integrantes
+    gasto_mensual_hogar = consumo_hogar_mes * precio_act
+    pct_ingreso_absorbido = (gasto_mensual_hogar / ingreso_usuario) * 100
+    poder_compra_unidades = ingreso_usuario / precio_act
+
+    st.markdown('<div class="section-header">2. Impacto del Alimento en el Presupuesto Familiar</div>', unsafe_allow_html=True)
+    ak1, ak2, ak3 = st.columns(3)
+
+    with ak1:
+        st.markdown(f"""
+        <div class="island-card">
+            <div class="kpi-label">Precio Promedio Nacional (2026)</div>
+            <div class="kpi-value">${precio_act:,.2f} <span class="kpi-unit">MXN</span></div>
+            <div class="status-pill status-pill-warn">📈 +{variacion_acum:.1f}% acumulado vs 2018 (${precio_2018:.2f})</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with ak2:
+        st.markdown(f"""
+        <div class="island-card">
+            <div class="kpi-label">Gasto Mensual del Hogar ({consumo_hogar_mes:.1f} unid.)</div>
+            <div class="kpi-value">${gasto_mensual_hogar:,.2f} <span class="kpi-unit">MXN/mes</span></div>
+            <div class="status-pill">⚖️ Absorbe el <strong>{pct_ingreso_absorbido:.2f}%</strong> de tu ingreso</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with ak3:
+        st.markdown(f"""
+        <div class="island-card">
+            <div class="kpi-label">Poder Adquisitivo Total del Ingreso</div>
+            <div class="kpi-value">{poder_compra_unidades:,.1f} <span class="kpi-unit">kg / L</span></div>
+            <div class="status-pill">🛒 {alim_actual['categoria']}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    # Gráficas de Alimentos vs Ingreso
+    ag1, ag2 = st.columns(2)
+
+    with ag1:
+        serie_ajustada = [round(p * factor_inf, 2) for p in alim_actual["serie"]]
+        fig_al_hist = go.Figure(go.Scatter(
+            x=ANIOS_ALIMENTOS, y=serie_ajustada,
+            mode="lines+markers+text",
+            text=[f"${v:.1f}" for v in serie_ajustada],
+            textposition="top center",
+            textfont=dict(color="#E5E7EB", size=10),
+            line=dict(color="#10B981", width=3),
+            marker=dict(size=8, color="#34D399"),
+            fill="tozeroy", fillcolor="rgba(16, 185, 129, 0.12)"
+        ))
+        fig_al_hist.update_layout(
+            title=dict(text=f"Histórico de Precio: {st.session_state.alimento_seleccionado} (2018–2026)", font=dict(color="#F9FAFB", size=14)),
+            paper_bgcolor="#12151E", plot_bgcolor="#12151E",
+            font=dict(color="#9CA3AF"),
+            xaxis=dict(gridcolor="#1F2937"), yaxis=dict(gridcolor="#1F2937", tickprefix="$", range=[0, max(serie_ajustada)*1.25]),
+            margin=dict(l=20, r=20, t=55, b=20), height=350
+        )
+        st.plotly_chart(fig_al_hist, use_container_width=True)
+
+    with ag2:
+        nombres_cortos = [k.split(" (")[0] for k in ALIMENTOS_CONSUMO.keys()]
+        pcts_ingreso = [
+            round(((v["consumo_mensual_persona"] * integrantes * v["precio_2026"] * factor_inf) / ingreso_usuario) * 100, 2)
+            for v in ALIMENTOS_CONSUMO.values()
+        ]
+        colores_al = ["#10B981" if k == st.session_state.alimento_seleccionado else "#263042" for k in ALIMENTOS_CONSUMO.keys()]
+
+        fig_al_pct = go.Figure(go.Bar(
+            y=nombres_cortos, x=pcts_ingreso,
+            orientation="h",
+            marker=dict(color=colores_al, line=dict(color="#10B981", width=1)),
+            text=[f"{p:.2f}% del ingreso" for p in pcts_ingreso],
+            textposition="outside",
+            textfont=dict(color="#E5E7EB", size=11)
+        ))
+        fig_al_pct.update_layout(
+            title=dict(text=f"% del Ingreso Familiar Absorbe cada Alimento ({integrantes} pers.)", font=dict(color="#F9FAFB", size=14)),
+            paper_bgcolor="#12151E", plot_bgcolor="#12151E",
+            font=dict(color="#9CA3AF"),
+            xaxis=dict(gridcolor="#1F2937", ticksuffix="%", range=[0, max(pcts_ingreso)*1.32]),
+            yaxis=dict(gridcolor="#1F2937", autorange="reversed"),
+            margin=dict(l=20, r=20, t=55, b=20), height=350
+        )
+        st.plotly_chart(fig_al_pct, use_container_width=True)
+
+    # Tabla resumen comparativa de toda la canasta de consumo frecuente
+    st.markdown('<div class="section-header">3. Tabla Comparativa Integral: Consumo vs. Ingreso Mensual</div>', unsafe_allow_html=True)
+    filas_tabla = []
+    for k, v in ALIMENTOS_CONSUMO.items():
+        p_26 = round(v["precio_2026"] * factor_inf, 2)
+        cons_tot = round(v["consumo_mensual_persona"] * integrantes, 2)
+        gasto_tot = round(cons_tot * p_26, 2)
+        peso_ing = round((gasto_tot / ingreso_usuario) * 100, 2)
+        filas_tabla.append({
+            "Alimento Básico": k,
+            "Categoría": v["categoria"],
+            "Precio 2018 (MXN)": f"${v['precio_2018']:.2f}",
+            "Precio 2026 (MXN)": f"${p_26:.2f}",
+            "Inflación 2018–26": f"+{((p_26 - v['precio_2018'])/v['precio_2018'])*100:.1f}%",
+            f"Consumo Hogar ({integrantes} pers.)": f"{cons_tot} kg/L",
+            "Gasto Mensual (MXN)": f"${gasto_tot:,.2f}",
+            "% de tu Ingreso": f"{peso_ing:.2f}%"
+        })
+    df_tabla_alimentos = pd.DataFrame(filas_tabla)
+    st.dataframe(df_tabla_alimentos, use_container_width=True, hide_index=True)
+
+# ------------------------------------------------------------------------------
+# PESTAÑA 3: FUENTES DE BASES DE DATOS Y DESCARGA ABIERTA
 # ------------------------------------------------------------------------------
 with tab_datos:
     st.markdown('<div class="section-header">Catálogo Oficial de Fuentes Estadísticas Primarias</div>', unsafe_allow_html=True)
@@ -474,12 +809,12 @@ with tab_datos:
         <div class="legal-card">
             <h4>3. Secretaría de Economía — Sistema Nacional de Información e Integración de Mercados (SNIIM)</h4>
             <p><strong>Periodicidad:</strong> Diaria / Semanal.<br>
-            <strong>Variables extraídas:</strong> Precios frecuentes al mayoreo y medio mayoreo de granos básicos (maíz blanco, frijol negro/pinto, arroz) en Centrales de Abasto de CDMX, Nuevo León, Jalisco, Yucatán y Puebla.</p>
+            <strong>Variables extraídas:</strong> Precios frecuentes al mayoreo y medio mayoreo de granos básicos y alimentos frescos en Centrales de Abasto de CDMX, Nuevo León, Jalisco, Yucatán y Puebla.</p>
         </div>
         <div class="legal-card">
-            <h4>4. Banxico — Índice Nacional de Precios al Consumidor (INPC)</h4>
-            <p><strong>Periodicidad:</strong> Quincenal / Mensual.<br>
-            <strong>Variables extraídas:</strong> Subíndice de precios de alimentos procesados, agropecuarios y factores de deflactación interanual utilizados para el simulador de choques inflacionarios.</p>
+            <h4>4. PROFECO (Quién es Quién en los Precios) & AMAI (Regla NSE)</h4>
+            <p><strong>Periodicidad:</strong> Semanal / Anual.<br>
+            <strong>Variables extraídas:</strong> Precios promedio al consumidor final de los 24 productos de la canasta básica y umbrales de clasificación socioeconómica por ingreso per cápita.</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -504,7 +839,10 @@ with tab_datos:
             "fecha_exportacion": str(datetime.date.today()),
             "simulacion_actual": {
                 "estrato": st.session_state.estrato_actual,
+                "nivel_socioeconomico_nse": nse["codigo"],
+                "decil_enigh": nse["decil"],
                 "ingreso_mensual_mxn": st.session_state.ingreso_mensual,
+                "ingreso_per_capita_mxn": round(ingreso_per_capita, 2),
                 "integrantes": integrantes,
                 "lpei_mxn": round(lpei, 2),
                 "lpi_mxn": round(lpi, 2),
@@ -512,55 +850,49 @@ with tab_datos:
             }
         }, indent=2, ensure_ascii=False)
         st.download_button(
-            label="⬇️ Exportar Simulación Actual (.JSON)",
+            label="⬇️ Exportar Diagnóstico NSE y Simulación (.JSON)",
             data=reporte_json.encode("utf-8"),
-            file_name="simulacion_nutrimetrics.json",
+            file_name="diagnostico_nutrimetrics.json",
             mime="application/json"
         )
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 3: METODOLOGÍA, ECUACIONES Y GLOSARIO TÉCNICO
+# PESTAÑA 4: METODOLOGÍA, ECUACIONES Y GLOSARIO TÉCNICO
 # ------------------------------------------------------------------------------
 with tab_metodologia:
-    st.markdown('<div class="section-header">Modelo Matemático del Simulador</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-header">Modelo Matemático del Simulador y Clasificación NSE</div>', unsafe_allow_html=True)
     
     m1, m2 = st.columns([3, 2])
     with m1:
         st.markdown("""
         <div class="island-card">
-            <h4 style="color:#10B981;">Formulación de Líneas de Suficiencia por Hogar</h4>
+            <h4 style="color:#10B981;">Formulación de Líneas de Suficiencia y Poder Adquisitivo</h4>
             <p style="color:#D1D5DB; font-size:0.92rem;">
             El cálculo de suficiencia económica parte del costo normativo per cápita mensual ajustado por escala del hogar, ámbito geográfico y escenario de variación de precios:
             </p>
         </div>
         """, unsafe_allow_html=True)
+        st.latex(r"Y_{per\_capita} = \frac{Y_{mensual}}{N_{integrantes}}")
         st.latex(r"LPEI_{hogar} = C_{alim} \times \alpha_{ámbito} \times N_{integrantes} \times (1 + \pi)")
         st.latex(r"LPI_{hogar} = C_{total} \times \alpha_{ámbito} \times N_{integrantes} \times (1 + \pi)")
-        st.latex(r"IC_{hogar} = \left( \frac{Y_{mensual}}{LPI_{hogar}} \right) \times 100")
+        st.latex(r"Peso_{alimento}(\%) = \left( \frac{Q_{persona} \times N_{integrantes} \times P_{2026}}{Y_{mensual}} \right) \times 100")
 
     with m2:
         st.markdown("""
         <div class="island-card">
             <h4 style="color:#10B981;">Glosario de Parámetros</h4>
             <ul style="color:#D1D5DB; font-size:0.88rem; line-height:1.7;">
+                <li><strong>Y_per_capita:</strong> Ingreso disponible por cada miembro del hogar; determina el escalón NSE (E hasta A/B).</li>
                 <li><strong>C_alim ($2,594.39):</strong> Canasta alimentaria urbana base por persona.</li>
                 <li><strong>C_total ($4,985.47):</strong> Canasta alimentaria + bienes y servicios básicos.</li>
-                <li><strong>α_ámbito:</strong> Factor de ajuste territorial (1.00 Urbano / 0.741 Rural).</li>
-                <li><strong>N_integrantes:</strong> Número de residentes habituales en la vivienda.</li>
-                <li><strong>π (Pi):</strong> Tasa de choque inflacionario simulado en porcentaje.</li>
-                <li><strong>IC_hogar:</strong> Porcentaje de cobertura de la canasta total; valores &lt; 100% indican pobreza por ingresos.</li>
+                <li><strong>α_ámbito:</strong> Factor territorial (1.00 Urbano / 0.741 Rural).</li>
+                <li><strong>Peso_alimento (%):</strong> Proporción del ingreso mensual destinada a cubrir el consumo normativo de un producto específico.</li>
             </ul>
         </div>
         """, unsafe_allow_html=True)
 
-    with st.expander("📖 Ver Limitaciones Metodológicas y Notas Técnicas"):
-        st.markdown("""
-        - **Economías de escala:** El modelo lineal multiplica la canasta individual por el número de integrantes sin aplicar factores de equivalencia adulto-niño (escala OCDE modificada) para mantener compatibilidad directa con la medición multidimensional oficial en México.
-        - **Naturaleza de los escenarios:** Los deslizadores de choque inflacionario representan análisis de sensibilidad estática y no constituyen pronósticos econométricos oficiales del Banco de México.
-        """)
-
 # ------------------------------------------------------------------------------
-# PESTAÑA 4: MARCO LEGAL Y NORMATIVO APLICABLE (MÉXICO)
+# PESTAÑA 5: MARCO LEGAL Y NORMATIVO APLICABLE (MÉXICO)
 # ------------------------------------------------------------------------------
 with tab_legal:
     st.markdown('<div class="section-header">Fundamento Constitucional, Leyes Federales y Normatividad</div>', unsafe_allow_html=True)
@@ -571,15 +903,15 @@ with tab_legal:
         <div class="legal-card">
             <h4>📜 Constitución Política de los Estados Unidos Mexicanos (Art. 4° y Art. 26)</h4>
             <p><strong>Artículo 4°, párrafo tercero:</strong> Toda persona tiene derecho a la alimentación nutritiva, suficiente y de calidad. El Estado lo garantizará.<br>
-            <strong>Artículo 26, apartado B:</strong> Establece el Sistema Nacional de Información Estadística y Geográfica (SNIEG) cuyos datos son oficiales y de uso obligatorio para la Federación, Estados y Municipios.</p>
+            <strong>Artículo 26, apartado B:</strong> Establece el Sistema Nacional de Información Estadística y Geográfica (SNIEG) cuyos datos son oficiales y de uso obligatorio.</p>
         </div>
         <div class="legal-card">
             <h4>⚖️ Ley General de Desarrollo Social (LGDS — Art. 36 y 37)</h4>
-            <p>Establece los lineamientos y criterios para la definición, identificación y medición de la pobreza en México, obligando a considerar al menos el ingreso corriente per cápita, el rezago educativo, acceso a servicios de salud, seguridad social, calidad de vivienda y acceso a la alimentación.</p>
+            <p>Establece los lineamientos y criterios para la definición, identificación y medición de la pobreza en México, obligando a considerar el ingreso corriente per cápita y el acceso a la alimentación.</p>
         </div>
         <div class="legal-card">
             <h4>🌾 Ley General de la Alimentación Adecuada y Sostenible (LGAAS, 2024)</h4>
-            <p>Reglamentaria del derecho constitucional a la alimentación. Fomenta el monitoreo de precios de la canasta básica, la producción agroalimentaria sostenible, la transparencia en cadenas de suministro y la prevención de carencias alimentarias.</p>
+            <p>Reglamentaria del derecho constitucional a la alimentación. Fomenta el monitoreo de precios de la canasta básica y la prevención de carencias alimentarias.</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -587,20 +919,20 @@ with tab_legal:
         st.markdown("""
         <div class="legal-card">
             <h4>📊 Ley del Sistema Nacional de Información Estadística y Geográfica (LSNIEG)</h4>
-            <p>Regula la producción, difusión y conservación de la información de Interés Nacional (ENIGH, INPC). Garantiza los principios de accesibilidad, transparencia, objetividad e independencia técnica de los datos utilizados en esta plataforma.</p>
+            <p>Regula la producción, difusión y conservación de la información de Interés Nacional (ENIGH, INPC), garantizando transparencia, objetividad e independencia técnica.</p>
         </div>
         <div class="legal-card">
             <h4>🔓 Ley General de Transparencia y Acceso a la Información Pública (LGTAIP)</h4>
-            <p>Los conjuntos de datos abiertos integrados en NutriMetrics MX cumplen con los estándares de datos abiertos gubernamentales (formatos estructurados, reutilizables y libres de restricciones de licenciamiento restrictivo).</p>
+            <p>Los conjuntos de datos abiertos integrados en NutriMetrics MX cumplen con los estándares de datos abiertos gubernamentales en formatos estructurados y reutilizables.</p>
         </div>
         <div class="legal-card">
             <h4>🏷️ NOM-051-SCFI/SSA1-2010 y Normatividad Sanitaria</h4>
-            <p>Marco de referencia complementario para el análisis nutricional de productos preenvasados incluidos en la canasta de consumo urbano y políticas de salud pública alimentaria.</p>
+            <p>Marco de referencia complementario para el análisis nutricional de productos preenvasados incluidos en la canasta de consumo urbano.</p>
         </div>
         """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------------------
-# PESTAÑA 5: DECLARACIONES DE PRIVACIDAD, DERECHOS ARCO Y BUZÓN CIUDADANO
+# PESTAÑA 6: DECLARACIONES DE PRIVACIDAD, DERECHOS ARCO Y BUZÓN CIUDADANO
 # ------------------------------------------------------------------------------
 with tab_privacidad:
     st.markdown('<div class="section-header">Declaración Integral de Privacidad y Protección de Datos</div>', unsafe_allow_html=True)
@@ -609,17 +941,13 @@ with tab_privacidad:
     with p1:
         st.markdown("""
         <div class="island-card">
-            <h4 style="color:#10B981;">1. Identidad y Domicilio del Responsable</h4>
+            <h4 style="color:#10B981;">1. Identidad y Marco de Protección (LFPDPPP / LGPDPPSO)</h4>
             <p style="color:#D1D5DB; font-size:0.88rem;">
-            <strong>NutriMetrics MX — Iniciativa de Analítica Pública y Seguridad Alimentaria</strong>, con sede operativa en Ciudad de México, México, es responsable del tratamiento y resguardo de los datos derivados del uso de esta plataforma digital, en estricto apego a la <em>Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP)</em> y la <em>Ley General de Protección de Datos Personales en Posesión de Sujetos Obligados (LGPDPPSO)</em>.
+            <strong>NutriMetrics MX — Iniciativa de Analítica Pública y Seguridad Alimentaria</strong> (Ciudad de México, México) resguarda la privacidad de los usuarios conforme a la legislación mexicana vigente en materia de protección de datos personales.
             </p>
-            <h4 style="color:#10B981; margin-top:1rem;">2. Datos Personales Recabados y Principio de Minimización</h4>
+            <h4 style="color:#10B981; margin-top:1rem;">2. Procesamiento Volátil sin Almacenamiento</h4>
             <p style="color:#D1D5DB; font-size:0.88rem;">
-            Para el uso de los simuladores estadísticos y visualización de tableros <strong>NO se recaban datos personales identificables ni datos personales sensibles</strong>. Los parámetros introducidos (ingreso mensual hipotético, número de integrantes y entidad federativa) se procesan exclusivamente en memoria volátil (<code>st.session_state</code>) durante la sesión activa del navegador y se destruyen automáticamente al cerrar la pestaña.
-            </p>
-            <h4 style="color:#10B981; margin-top:1rem;">3. Transferencia de Datos y Cookies Técnicas</h4>
-            <p style="color:#D1D5DB; font-size:0.88rem;">
-            NutriMetrics MX no realiza transferencias de información a terceros comerciales ni emplea rastreadores publicitarios. Únicamente se utilizan cookies técnicas esenciales para mantener el estado de la interfaz y el modo oscuro durante la navegación.
+            Los datos financieros o familiares ingresados en el simulador y en el comparador de alimentos se procesan exclusivamente en memoria local (<code>st.session_state</code>) y se eliminan automáticamente al finalizar la sesión.
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -627,16 +955,11 @@ with tab_privacidad:
     with p2:
         st.markdown("""
         <div class="island-card">
-            <h4 style="color:#10B981;">4. Ejercicio de Derechos ARCO y Contacto</h4>
+            <h4 style="color:#10B981;">3. Ejercicio de Derechos ARCO</h4>
             <p style="color:#D1D5DB; font-size:0.88rem;">
-            Usted tiene derecho a <strong>Acceder, Rectificar, Cancelar u Oponerse (ARCO)</strong> al tratamiento de cualquier dato proporcionado voluntariamente en el buzón de contacto o solicitudes de datos abiertos.
-            </p>
-            <hr style="border-color:#1F2937;">
-            <p style="color:#9CA3AF; font-size:0.84rem;">
-            📧 <strong>Unidad de Transparencia y Privacidad:</strong><br>
-            privacidad@nutrimetrics-mx.org<br><br>
-            📄 <strong>Licencia de Uso de Datos y Código:</strong><br>
-            Creative Commons Atribución 4.0 Internacional (CC BY 4.0) para visualizaciones; fuentes oficiales sujetas a términos de libre uso de INEGI y SNIIM.
+            Puede ejercer sus derechos de <strong>Acceso, Rectificación, Cancelación u Oposición (ARCO)</strong> escribiendo a:<br>
+            📧 <code>privacidad@nutrimetrics-mx.org</code><br><br>
+            📄 <strong>Licencia:</strong> Creative Commons Atribución 4.0 Internacional (CC BY 4.0).
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -659,7 +982,7 @@ with tab_privacidad:
             enviado = st.form_submit_button("Enviar Solicitud Oficial")
             if enviado:
                 if acepta_aviso and mensaje_sol.strip():
-                    st.success("✅ Solicitud registrada localmente con folio #NMX-2026-884. Recibirá respuesta en un plazo máximo de 5 días hábiles.")
+                    st.success("✅ Solicitud registrada localmente con folio #NMX-2026-884.")
                 else:
                     st.warning("⚠️ Por favor acepte el Aviso de Privacidad e ingrese el detalle de su solicitud.")
 
@@ -671,11 +994,11 @@ st.markdown("""
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem;">
         <div>
             <h5>NutriMetrics MX</h5>
-            <p>Observatorio abierto de suficiencia alimentaria, poder adquisitivo y líneas de bienestar socioeconómico en México.</p>
+            <p>Observatorio abierto de suficiencia alimentaria, clasificación NSE y poder adquisitivo en México.</p>
         </div>
         <div>
             <h5>Fuentes Oficiales</h5>
-            <p>• INEGI (ENIGH / INPC)<br>• CONEVAL (Líneas de Pobreza)<br>• Secretaría de Economía (SNIIM)<br>• Banco de México (SIE)</p>
+            <p>• INEGI (ENIGH / INPC)<br>• CONEVAL (Líneas de Pobreza)<br>• Secretaría de Economía (SNIIM)<br>• PROFECO / AMAI</p>
         </div>
         <div>
             <h5>Cumplimiento y Marco Legal</h5>
@@ -683,7 +1006,7 @@ st.markdown("""
         </div>
         <div>
             <h5>Estado del Sistema</h5>
-            <p><span style="color:#10B981;">● Todos los servicios operativos</span><br>Versión 2.6.0 · Modo Oscuro Forzado<br>Actualización: Diciembre 2026</p>
+            <p><span style="color:#10B981;">● Todos los servicios operativos</span><br>Versión 2.7.0 · Modo Oscuro Forzado<br>Actualización: Diciembre 2026</p>
         </div>
     </div>
     <hr style="border-color: #1F2937; margin: 1.25rem 0;">
